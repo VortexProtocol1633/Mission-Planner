@@ -197,6 +197,7 @@ export function getPointType(point) {
   const parts = [];
   if (point.equipment.drone.enabled) parts.push('Drone');
   if (point.equipment.ew.enabled) parts.push('EW');
+  if (point.equipment.camp?.enabled) parts.push('Camp');
   if (parts.length) return parts.join(' + ');
   const t = point.troops;
   if (t.officers + t.jcos + t.ors > 0) return 'Troops';
@@ -206,8 +207,9 @@ export function getPointType(point) {
 }
 
 export function getPointMarkerCategory(point) {
-  if (point.equipment.drone.enabled && !point.equipment.ew.enabled) return 'drone';
-  if (point.equipment.ew.enabled && !point.equipment.drone.enabled) return 'ew';
+  if (point.equipment.drone.enabled && !point.equipment.ew.enabled && !point.equipment.camp?.enabled) return 'drone';
+  if (point.equipment.ew.enabled && !point.equipment.drone.enabled && !point.equipment.camp?.enabled) return 'ew';
+  if (point.equipment.camp?.enabled && !point.equipment.drone.enabled && !point.equipment.ew.enabled) return 'camp';
   if (point.equipment.drone.enabled && point.equipment.ew.enabled) return 'mixed';
   const troops = point.troops.officers + point.troops.jcos + point.troops.ors;
   if (troops > 0) return 'troops';
@@ -221,6 +223,7 @@ export function getPointLabel(point) {
   if (callsign) return callsign.length > 26 ? `${callsign.slice(0, 25)}…` : callsign;
   if (point.equipment.drone.enabled) return modelLabel(DRONE_MODELS, point.equipment.drone.model, point.equipment.drone.customModel);
   if (point.equipment.ew.enabled) return modelLabel(EW_MODELS, point.equipment.ew.model, point.equipment.ew.customModel);
+  if (point.equipment.camp?.enabled) return point.equipment.camp.name || 'Camp';
   return getPointType(point);
 }
 
@@ -244,7 +247,7 @@ export function vehicleTotal(vehicles) {
 
 export function getEquipmentLines(point) {
   const lines = [];
-  const { drone, ew, strip } = point.equipment;
+  const { drone, ew, strip, camp } = point.equipment;
   if (drone.enabled) lines.push(`Drone — ${modelLabel(DRONE_MODELS, drone.model, drone.customModel)}`);
   if (strip && strip.enabled) {
     lines.push(`T/O strip — ${strip.name || 'Unnamed strip'} · ${strip.lengthM} m · ${String(strip.headingDeg).padStart(3, '0')}° · ${strip.surface}`);
@@ -252,6 +255,12 @@ export function getEquipmentLines(point) {
   if (ew.enabled) {
     const coverage = ew.coverageEnabled ? `coverage ${ew.coverageKm} km` : 'coverage ring off';
     lines.push(`EW — ${modelLabel(EW_MODELS, ew.model, ew.customModel)} · ${coverage}`);
+  }
+  if (camp?.enabled) {
+    const cap = camp.capacity > 0 ? `capacity ${camp.capacity}` : '';
+    const wep = camp.weapons ? `weapons ${camp.weapons}` : '';
+    const note = camp.notes ? `notes: ${camp.notes}` : '';
+    lines.push(`Camp — ${camp.name} · ${cap} · ${wep} · ${note}`);
   }
   return lines.length ? lines : ['None'];
 }
@@ -282,12 +291,18 @@ export function validatePointDraft(draft, options = {}) {
 
   const hasDrone = draft.droneEnabled;
   const hasEw = draft.ewEnabled;
+  const hasCamp = draft.campEnabled;
   const hasTroops = troopTotal(draft.troops || {}) > 0;
   const hasVehicles = vehicleTotal(draft.vehicles || {}) > 0;
   const hasComms = Array.isArray(draft.comms) && draft.comms.length > 0;
 
-  if (!hasDrone && !hasEw && !hasTroops && !hasVehicles && !hasComms) {
+  if (!hasDrone && !hasEw && !hasCamp && !hasTroops && !hasVehicles && !hasComms) {
     errors.assets = 'Add at least one asset: equipment, troops, vehicles, or a means of communication.';
+  }
+  if (hasCamp) {
+    if (!String(draft.campName || '').trim()) {
+      errors.campName = 'Specify the camp name.';
+    }
   }
   if (hasDrone) {
     if (draft.droneModel === 'custom' && !String(draft.droneCustom || '').trim()) {
@@ -366,6 +381,7 @@ function sanitizePoint(raw, fallbackId) {
   const drone = equip.drone || {};
   const ew = equip.ew || {};
   const strip = equip.strip || {};
+  const camp = equip.camp || {};
   const troops = raw.troops || {};
   const vehicles = raw.vehicles || {};
   const comms = Array.isArray(raw.comms)
@@ -398,6 +414,13 @@ function sanitizePoint(raw, fallbackId) {
         customModel: typeof ew.customModel === 'string' ? ew.customModel.trim().slice(0, 80) : '',
         coverageEnabled: ew.coverageEnabled !== false,
         coverageKm: clampNumber(ew.coverageKm, 0.1, 300, 15),
+      },
+      camp: {
+        enabled: Boolean(camp.enabled),
+        name: typeof camp.name === 'string' ? camp.name.trim().slice(0, 60) : '',
+        capacity: clampNumber(camp.capacity, 0, 99999, 0),
+        weapons: typeof camp.weapons === 'string' ? camp.weapons.trim().slice(0, 120) : '',
+        notes: typeof camp.notes === 'string' ? camp.notes.trim().slice(0, 160) : '',
       },
     },
     troops: {
@@ -742,7 +765,7 @@ export function workspaceTotals(state) {
     areas: state.areas.length,
     officers: 0, jcos: 0, ors: 0, troops: 0,
     vehicles: { jeep: 0, pickup: 0, threeTon: 0, lav: 0 },
-    drones: 0, ew: 0, strips: 0, routesKm: 0, routesMin: 0,
+    drones: 0, ew: 0, strips: 0, camps: 0, routesKm: 0, routesMin: 0,
     comms: {},
   };
   for (const p of state.points) {
@@ -753,6 +776,7 @@ export function workspaceTotals(state) {
     if (p.equipment.drone.enabled) totals.drones++;
     if (p.equipment.ew.enabled) totals.ew++;
     if (p.equipment.drone.enabled && p.equipment.strip.enabled) totals.strips++;
+    if (p.equipment.camp?.enabled) totals.camps++;
     if (p.equipment.ew.enabled && p.equipment.ew.coverageEnabled) totals.totalsCoverage = (totals.totalsCoverage || 0) + p.equipment.ew.coverageKm;
     for (const c of p.comms) totals.comms[c.deviceId] = (totals.comms[c.deviceId] || 0) + c.qty;
   }

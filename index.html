@@ -247,6 +247,11 @@
                     <span class="asset-toggle__text"><strong>EW Equipment</strong><small>Jammers &amp; SIGINT</small></span>
                     <span class="asset-toggle__check"><svg class="icon"><use href="#i-check"/></svg></span>
                   </button>
+                  <button type="button" class="asset-toggle" id="toggleCamp" aria-pressed="false">
+                    <span class="asset-toggle__icon"><svg class="icon"><use href="#i-target"/></svg></span>
+                    <span class="asset-toggle__text"><strong>Camp</strong><small>Base camp &amp; logistics</small></span>
+                    <span class="asset-toggle__check"><svg class="icon"><use href="#i-check"/></svg></span>
+                  </button>
                 </div>
 
                 <div class="conditional" id="droneFields" hidden>
@@ -350,6 +355,28 @@
                         <button type="button" class="preset-chip" data-coverage-preset="50">50 km</button>
                       </div>
                     </div>
+                  </div>
+                </div>
+                <div class="conditional" id="campFields" hidden>
+                  <div class="conditional__head"><span class="conditional__tag conditional__tag--amber">Camp configuration</span></div>
+                  <div class="field" data-field="campName">
+                    <label for="campName">Camp name / ID</label>
+                    <input type="text" id="campName" placeholder="e.g. ALPHA CAMP" maxlength="60" autocomplete="off">
+                    <p class="field-error" id="err-campName" aria-live="polite"></p>
+                  </div>
+                  <div class="field-grid field-grid--2">
+                    <div class="field">
+                      <label for="campCapacity">Capacity (personnel)</label>
+                      <input type="number" id="campCapacity" min="0" max="99999" step="1" value="0" inputmode="numeric">
+                    </div>
+                    <div class="field">
+                      <label for="campWeapons">Weapons / armament</label>
+                      <input type="text" id="campWeapons" placeholder="e.g. LMG x2, Mortar" maxlength="120" autocomplete="off">
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="campNotes">Other equipment / notes</label>
+                    <input type="text" id="campNotes" placeholder="e.g. Tents, Generator, Water" maxlength="160" autocomplete="off">
                   </div>
                 </div>
                 <p class="field-error field-error--block" id="err-assets" role="alert"></p>
