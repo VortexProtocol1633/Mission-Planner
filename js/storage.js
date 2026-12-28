@@ -9,6 +9,11 @@ const KEYS = {
   autosave: 'bantmic.autosave.v1',
   preferences: 'bantmic.preferences.v1',
   devices: 'bantmic.deviceLibrary.v1',
+  auth: 'bantmic.auth.user.v1',
+  authAttempts: 'bantmic.auth.attempts.v1',
+  authLockout: 'bantmic.auth.lockout.v1',
+  securityAttempts: 'bantmic.security.attempts.v1',
+  securityLockout: 'bantmic.security.lockout.v1',
 };
 
 function readJson(key) {
@@ -118,4 +123,180 @@ export function saveSavedDeviceLibrary(library) {
 
 export function planVersion() {
   return PLAN_VERSION;
+}
+
+/* ---------------------------- Auth ---------------------------- */
+
+/** Load the stored auth user (username + password hash). */
+export function loadAuthUser() {
+  return readJson(KEYS.auth);
+}
+
+/** Save the auth user (username + password hash). */
+export function saveAuthUser(user) {
+  return writeJson(KEYS.auth, user);
+}
+
+/** Clear the stored auth user (logout). */
+export function clearAuthUser() {
+  try { localStorage.removeItem(KEYS.auth); } catch { /* ignore */ }
+}
+
+/** Hash a password using Web Crypto SHA-256. Falls back to a simple hash. */
+export async function hashPassword(password) {
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    try {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(password);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+    } catch {
+      /* fall through to simple hash */
+    }
+  }
+  // Fallback: simple hash (not cryptographically secure, but better than plaintext)
+  let hash = 0;
+  for (let i = 0; i < password.length; i++) {
+    const char = password.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return 'fallback_' + Math.abs(hash).toString(16);
+}
+
+/** Get current failed attempt count. */
+export function getFailedAttempts() {
+  try {
+    const val = localStorage.getItem(KEYS.authAttempts);
+    return val ? parseInt(val, 10) || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Increment failed attempt count. */
+export function incrementFailedAttempts() {
+  try {
+    const current = getFailedAttempts();
+    localStorage.setItem(KEYS.authAttempts, String(current + 1));
+    return current + 1;
+  } catch {
+    return 0;
+  }
+}
+
+/** Reset failed attempt count. */
+export function resetFailedAttempts() {
+  try { localStorage.removeItem(KEYS.authAttempts); } catch { /* ignore */ }
+}
+
+/** Get lockout expiry timestamp (ms) or 0 if not locked. */
+export function getLockoutExpiry() {
+  try {
+    const val = localStorage.getItem(KEYS.authLockout);
+    return val ? parseInt(val, 10) || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Set lockout expiry timestamp (ms). */
+export function setLockoutExpiry(ms) {
+  try {
+    localStorage.setItem(KEYS.authLockout, String(ms));
+  } catch { /* ignore */ }
+}
+
+/** Clear lockout. */
+export function clearLockout() {
+  try { localStorage.removeItem(KEYS.authLockout); } catch { /* ignore */ }
+}
+
+/** Check if currently locked out. */
+export function isLockedOut() {
+  const expiry = getLockoutExpiry();
+  if (expiry === 0) return false;
+  if (Date.now() >= expiry) {
+    clearLockout();
+    resetFailedAttempts();
+    return false;
+  }
+  return true;
+}
+
+/** Get remaining lockout time in seconds. */
+export function lockoutRemainingSeconds() {
+  const expiry = getLockoutExpiry();
+  if (expiry === 0) return 0;
+  const remaining = Math.ceil((expiry - Date.now()) / 1000);
+  return remaining > 0 ? remaining : 0;
+}
+
+/** Get current security-question wrong attempt count. */
+export function getSecurityAttempts() {
+  try {
+    const val = localStorage.getItem(KEYS.securityAttempts);
+    return val ? parseInt(val, 10) || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Increment security-question wrong attempt count. */
+export function incrementSecurityAttempts() {
+  try {
+    const current = getSecurityAttempts();
+    localStorage.setItem(KEYS.securityAttempts, String(current + 1));
+    return current + 1;
+  } catch {
+    return 0;
+  }
+}
+
+/** Reset security-question wrong attempt count. */
+export function resetSecurityAttempts() {
+  try { localStorage.removeItem(KEYS.securityAttempts); } catch { /* ignore */ }
+}
+
+/** Get security lockout expiry timestamp (ms) or 0 if not locked. */
+export function getSecurityLockoutExpiry() {
+  try {
+    const val = localStorage.getItem(KEYS.securityLockout);
+    return val ? parseInt(val, 10) || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Set security lockout expiry timestamp (ms). */
+export function setSecurityLockoutExpiry(ms) {
+  try {
+    localStorage.setItem(KEYS.securityLockout, String(ms));
+  } catch { /* ignore */ }
+}
+
+/** Clear security lockout. */
+export function clearSecurityLockout() {
+  try { localStorage.removeItem(KEYS.securityLockout); } catch { /* ignore */ }
+}
+
+/** Check if currently security-locked out. */
+export function isSecurityLockedOut() {
+  const expiry = getSecurityLockoutExpiry();
+  if (expiry === 0) return false;
+  if (Date.now() >= expiry) {
+    clearSecurityLockout();
+    resetSecurityAttempts();
+    return false;
+  }
+  return true;
+}
+
+/** Get remaining security lockout time in seconds. */
+export function securityLockoutRemainingSeconds() {
+  const expiry = getSecurityLockoutExpiry();
+  if (expiry === 0) return 0;
+  const remaining = Math.ceil((expiry - Date.now()) / 1000);
+  return remaining > 0 ? remaining : 0;
 }

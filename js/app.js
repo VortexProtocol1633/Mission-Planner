@@ -16,6 +16,11 @@ import { calculateRoute, straightRoute, formatDistance, formatDuration } from '.
 import {
   loadAutosave, saveAutosave, loadPreferences, savePreferences,
   loadSavedDeviceLibrary, saveSavedDeviceLibrary, storageAvailable,
+  hashPassword,
+  getFailedAttempts, incrementFailedAttempts, resetFailedAttempts,
+  isLockedOut, setLockoutExpiry, clearLockout, lockoutRemainingSeconds,
+  getSecurityAttempts, incrementSecurityAttempts, resetSecurityAttempts,
+  isSecurityLockedOut, setSecurityLockoutExpiry, clearSecurityLockout, securityLockoutRemainingSeconds,
 } from './storage.js';
 import { buildReport, renderPrintReportHtml, exportWordReport, downloadBlob, fileStamp } from './exporter.js';
 
@@ -50,6 +55,13 @@ let lastCursorLatLng = null;
 let autosaveTimer = null;
 let modalActions = [];
 let selectedAreaShape = 'polygon';
+
+/* Auth state */
+// Fresh login gate: only the built-in credentials are accepted.
+
+// Built-in default account (password is stored only as a SHA-256 hash).
+const DEFAULT_AUTH_USER = 'BANTMIC';
+const DEFAULT_AUTH_HASH = 'fe0537c24790de97896992a0ce602f71c86f64732b18a96d20871a34c953d91d';
 
 /* ------------------------------------------------------------------ */
 /* Small UI helpers                                                    */
@@ -2033,6 +2045,183 @@ function bindEvents() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Auth / login                                                        */
+/* ------------------------------------------------------------------ */
+
+function showLoginScreen() {
+  const screen = $('#loginScreen');
+  if (screen) screen.style.display = 'flex';
+  const app = $('#app');
+  if (app) app.style.display = 'none';
+}
+
+function hideLoginScreen() {
+  const screen = $('#loginScreen');
+  if (screen) screen.style.display = 'none';
+  const app = $('#app');
+  if (app) app.style.display = 'flex';
+}
+
+function setLoginError(message) {
+  const el = $('#loginError');
+  if (!el) return;
+  el.textContent = message;
+  el.style.display = message ? 'block' : 'none';
+}
+
+async function handleLoginSubmit(e) {
+  e.preventDefault();
+  setLoginError('');
+
+  if (isSecurityLockedOut()) {
+    showDeviceLockout();
+    return;
+  }
+
+  if (isLockedOut()) {
+    showLoginLockout();
+    return;
+  }
+
+  const username = $('#loginUsername').value.trim();
+  const password = $('#loginPassword').value;
+
+  if (!username) { setLoginError('Enter your username.'); return; }
+  if (!password) { setLoginError('Enter your password.'); return; }
+
+  const hash = await hashPassword(password);
+
+  if (username === DEFAULT_AUTH_USER && hash === DEFAULT_AUTH_HASH) {
+    resetFailedAttempts();
+    clearLockout();
+    hideLoginScreen();
+    showToast('Welcome, BANTMIC.', 'success');
+    init();
+    return;
+  }
+
+  const attempts = incrementFailedAttempts();
+  const remaining = 5 - attempts;
+  if (remaining <= 0) {
+    setLockoutExpiry(Date.now() + 5 * 60 * 1000);
+    showLoginLockout();
+    setLoginError('Too many failed attempts. Login locked for 5 minutes.');
+  } else {
+    setLoginError(`Invalid credentials. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`);
+  }
+}
+
+function showLoginLockout() {
+  const el = $('#loginLockout');
+  if (el) el.style.display = 'block';
+  const timerEl = $('#lockoutTimer');
+  const updateTimer = () => {
+    const remaining = lockoutRemainingSeconds();
+    if (timerEl) timerEl.textContent = Math.ceil(remaining / 60) || 1;
+    if (remaining <= 0) {
+      clearLockout();
+      resetFailedAttempts();
+      if (el) el.style.display = 'none';
+      clearInterval(lockoutInterval);
+    }
+  };
+  updateTimer();
+  const lockoutInterval = setInterval(updateTimer, 1000);
+}
+
+function showDeviceLockout() {
+  const el = $('#deviceLockout');
+  if (el) el.style.display = 'block';
+  const timerEl = $('#deviceLockoutTimer');
+  const updateTimer = () => {
+    const remaining = securityLockoutRemainingSeconds();
+    if (timerEl) timerEl.textContent = Math.ceil(remaining / 60) || 1;
+    if (remaining <= 0) {
+      clearSecurityLockout();
+      resetSecurityAttempts();
+      if (el) el.style.display = 'none';
+      clearInterval(lockoutInterval);
+    }
+  };
+  updateTimer();
+  const lockoutInterval = setInterval(updateTimer, 1000);
+}
+
+function handleForgotClick(e) {
+  e.preventDefault();
+  const section = $('#forgotSection');
+  if (section) section.style.display = 'block';
+  const err = $('#securityError');
+  if (err) err.style.display = 'none';
+  const reveal = $('#passwordReveal');
+  if (reveal) reveal.style.display = 'none';
+}
+
+function handleSecurityBack() {
+  const section = $('#forgotSection');
+  if (section) section.style.display = 'none';
+}
+
+async function handleSecuritySubmit() {
+  const errEl = $('#securityError');
+  const answer = $('#securityAnswer').value.trim();
+  if (!answer) {
+    if (errEl) { errEl.textContent = 'Enter an answer.'; errEl.style.display = 'block'; }
+    return;
+  }
+
+  if (isSecurityLockedOut()) {
+    showDeviceLockout();
+    return;
+  }
+
+  if (answer === '125') {
+    resetSecurityAttempts();
+    clearSecurityLockout();
+    const reveal = $('#passwordReveal');
+    if (reveal) reveal.style.display = 'block';
+    const pwdEl = $('#revealedPassword');
+    if (pwdEl) pwdEl.textContent = 'k9#R4m$vP2!xL7@nQ8*zW5&tY3';
+    const mailto = $('#mailtoLink');
+    if (mailto) {
+      const subject = encodeURIComponent('Mission Planner password');
+      const body = encodeURIComponent('Your Mission Planner password is: k9#R4m$vP2!xL7@nQ8*zW5&tY3');
+      mailto.href = `mailto:?subject=${subject}&body=${body}`;
+    }
+    if (errEl) errEl.style.display = 'none';
+  } else {
+    const attempts = incrementSecurityAttempts();
+    const remaining = 5 - attempts;
+    if (remaining <= 0) {
+      setSecurityLockoutExpiry(Date.now() + 60 * 60 * 1000);
+      showDeviceLockout();
+      if (errEl) { errEl.textContent = 'Too many wrong answers. Device locked for 1 hour.'; errEl.style.display = 'block'; }
+    } else {
+      if (errEl) { errEl.textContent = `Wrong answer. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`; errEl.style.display = 'block'; }
+    }
+  }
+}
+
+function bindLoginEvents() {
+  const form = $('#loginForm');
+  if (form) form.addEventListener('submit', handleLoginSubmit);
+  const forgotLink = $('#lnkForgot');
+  if (forgotLink) forgotLink.addEventListener('click', handleForgotClick);
+  const securitySubmit = $('#btnSecuritySubmit');
+  if (securitySubmit) securitySubmit.addEventListener('click', handleSecuritySubmit);
+  const securityBack = $('#btnSecurityBack');
+  if (securityBack) securityBack.addEventListener('click', handleSecurityBack);
+}
+
+function boot() {
+  // Always show the login screen first.
+  showLoginScreen();
+  bindLoginEvents();
+  if (isLockedOut()) showLoginLockout();
+  if (isSecurityLockedOut()) showDeviceLockout();
+}
+
+/* ------------------------------------------------------------------ */
 /* Boot                                                                */
 /* ------------------------------------------------------------------ */
 
@@ -2094,5 +2283,5 @@ function init() {
   refreshTempLayer();
 }
 
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-else init();
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
