@@ -136,6 +136,21 @@
           <button type="button" class="coord-toggle__btn" data-format="mgrs" aria-pressed="false" title="Show 8-digit MGRS grid references (10 m precision)">MGRS Grid</button>
         </div>
         <span class="topbar__divider" aria-hidden="true"></span>
+        <button type="button" class="btn btn--topbar" id="btnMobileSettings" title="Mobile view settings" aria-expanded="false" aria-haspopup="true" style="display:none;">⚙</button>
+        <button type="button" class="btn btn--topbar" id="btnMobileMenu" title="More actions" aria-expanded="false" aria-haspopup="true" style="display:none;">⋯</button>
+        <div class="mobile-menu" id="mobileMenu" hidden>
+          <button type="button" class="mobile-menu__item" id="mmGuidelines">User Guidelines</button>
+          <button type="button" class="mobile-menu__item" id="mmSave">Save plan</button>
+          <button type="button" class="mobile-menu__item" id="mmLoad">Load plan</button>
+          <button type="button" class="mobile-menu__item" id="mmWord">Export Word</button>
+          <button type="button" class="mobile-menu__item" id="mmPdf">Export PDF</button>
+        </div>
+        <div class="mobile-settings" id="mobileSettings" hidden>
+          <label><input type="checkbox" id="msCompact"> Compact UI</label>
+          <label><input type="checkbox" id="msLargeText"> Large text</label>
+          <label><select id="msPanelSide"><option value="left">Panel left</option><option value="right">Panel right</option></select></label>
+        </div>
+        <span class="topbar__divider" aria-hidden="true"></span>
         <button type="button" class="btn btn--topbar" id="btnSaveJson" title="Download the workspace as a .json plan">
           <svg class="icon"><use href="#i-download"/></svg><span>Save plan</span>
         </button>

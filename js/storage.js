@@ -84,11 +84,21 @@ export function loadPreferences() {
   return {
     coordFormat: raw?.coordFormat === 'mgrs' ? 'mgrs' : 'latlon',
     panelCollapsed: Boolean(raw?.panelCollapsed),
+    mobileCompact: raw?.mobileCompact === true,
+    mobileLargeText: raw?.mobileLargeText === true,
+    mobilePanelSide: raw?.mobilePanelSide || 'left',
   };
 }
 
 export function savePreferences(prefs) {
-  writeJson(KEYS.preferences, prefs);
+  const data = {
+    coordFormat: prefs.coordFormat,
+    panelCollapsed: prefs.panelCollapsed,
+    mobileCompact: prefs.mobileCompact,
+    mobileLargeText: prefs.mobileLargeText,
+    mobilePanelSide: prefs.mobilePanelSide,
+  };
+  writeJson(KEYS.preferences, data);
 }
 
 /* ---------------------- Comms device library ---------------------- */
