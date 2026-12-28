@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0a1410">
+  <meta name="description" content="Mission Planner (BANTMIC) — tactical deployment planning, map plotting, routing and briefing exports.">
+  <title>Mission Planner (BANTMIC)</title>
+  <link rel="icon" type="image/png" href="Logo_small.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Inline icon sprite -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
+    <symbol id="i-drone" viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.2"/><circle cx="19" cy="5" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><path d="M6.6 6.6l2.4 2.4M17.4 6.6L15 9M6.6 17.4L9 15M17.4 17.4L15 15"/></symbol>
+    <symbol id="i-ew" viewBox="0 0 24 24"><path d="M12 21V10"/><circle cx="12" cy="8" r="2"/><path d="M8.2 4.5a5.5 5.5 0 0 0 0 7M15.8 4.5a5.5 5.5 0 0 1 0 7"/><path d="M5.5 2.5a9 9 0 0 0 0 11M18.5 2.5a9 9 0 0 1 0 11"/><path d="M7 21h10"/></symbol>
+    <symbol id="i-troops" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-vehicle" viewBox="0 0 24 24"><path d="M3 16V9l2.2-4h13.6L21 9v7"/><path d="M3 12h18"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M9 17h6"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.5"/></symbol>
+    <symbol id="i-area" viewBox="0 0 24 24"><path d="M4 7l7-4 8 5-2 11-9 2-5-6z"/><circle cx="4" cy="7" r="1.6"/><circle cx="11" cy="3" r="1.6"/><circle cx="19" cy="8" r="1.6"/><circle cx="17" cy="19" r="1.6"/><circle cx="8" cy="21" r="1.6"/></symbol>
+    <symbol id="i-comms" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M8 8V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3"/><circle cx="9" cy="14" r="2"/><path d="M14 12h3M14 16h3"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 21h16"/></symbol>
+    <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></symbol>
+    <symbol id="i-word" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13l1.5 5L12 14l2.5 4L16 13"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 0 6 0 3 3 0 0 0-6 0z"/><path d="M12 2a10 10 0 1 0 20 0 10 10 0 0 0-20 0z"/><path d="M12 8.6v4.8"/><path d="M12 16.6h.01"/></symbol>
+    <symbol id="i-polygon" viewBox="0 0 24 24"><path d="M12 2l9 7-3.5 11h-11L3 9z"/></symbol>
+    <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.2"/></symbol>
+    <symbol id="i-freehand" viewBox="0 0 24 24"><path d="M3 16c3-7 7-10 9-7s-2 8 1 9 5-4 8-9"/><path d="M4 21c5-2 11-2 16 0"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+  </svg>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand__mark" aria-hidden="true">
+          <img class="brand__logo" src="Logo_small.png" alt="Mission Planner logo">
+        </div>
+        <div class="brand__text">
+          <h1>Mission Planner <span>(BANTMIC)</span></h1>
+          <p>Tactical deployment &amp; briefing console</p>
+        </div>
+      </div>
+
+      <div class="topbar__status" title="Drafts are saved in this browser">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="autosaveText">Autosave ready</span>
+      </div>
+
+      <div class="topbar__actions">
+        <button type="button" class="btn btn--topbar" id="btnUserGuidelines" title="Open the user guidelines">
+          <svg class="icon"><use href="#i-help"/></svg><span>User Guidelines</span>
+        </button>
+        <div class="coord-toggle" role="group" aria-label="Coordinate display format">
+          <button type="button" class="coord-toggle__btn is-active" data-format="latlon" aria-pressed="true" title="Show coordinates as latitude / longitude">Lat / Lon</button>
+          <button type="button" class="coord-toggle__btn" data-format="mgrs" aria-pressed="false" title="Show 8-digit MGRS grid references (10 m precision)">MGRS Grid</button>
+        </div>
+        <span class="topbar__divider" aria-hidden="true"></span>
+        <button type="button" class="btn btn--topbar" id="btnSaveJson" title="Download the workspace as a .json plan">
+          <svg class="icon"><use href="#i-download"/></svg><span>Save plan</span>
+        </button>
+        <button type="button" class="btn btn--topbar" id="btnLoadJson" title="Upload a .json plan">
+          <svg class="icon"><use href="#i-upload"/></svg><span>Load plan</span>
+        </button>
+        <input type="file" id="loadPlanInput" accept=".json,application/json" hidden>
+        <span class="topbar__divider" aria-hidden="true"></span>
+        <button type="button" class="btn btn--topbar" id="btnExportWord" title="Export a formatted Word briefing (.docx)">
+          <svg class="icon"><use href="#i-word"/></svg><span>Word</span>
+        </button>
+        <button type="button" class="btn btn--pdf" id="btnExportPdf" title="Open the print-ready PDF briefing">
+          <svg class="icon"><use href="#i-pdf"/></svg><span>Export PDF</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- ============================= DEPLOYMENT PANEL ============================= -->
+      <aside class="panel" id="panel" aria-label="Deployment panel">
+        <div class="panel__top">
+          <div class="panel__title">
+            <p class="eyebrow">Mission workspace</p>
+            <h2>Deployment Panel</h2>
+          </div>
+          <div class="panel__top-actions">
+            <span class="count-chip" id="totalChip">0 elements</span>
+            <button type="button" class="icon-btn icon-btn--dark" id="btnCollapsePanel" aria-label="Collapse deployment panel" aria-expanded="true" title="Collapse panel">
+              <svg class="icon"><use href="#i-chevron-left"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel__body" id="panelBody">
+          <div class="view-switch" role="tablist" aria-label="Panel view">
+            <button type="button" class="view-switch__btn is-active" id="viewDeployBtn" role="tab" aria-selected="true" data-view="deploy">
+              <svg class="icon"><use href="#i-pin"/></svg> Deploy
+            </button>
+            <button type="button" class="view-switch__btn" id="viewPlottedBtn" role="tab" aria-selected="false" data-view="plotted">
+              <svg class="icon"><use href="#i-layers"/></svg> Plotted <span class="view-switch__count" id="plottedCount">0</span>
+            </button>
+          </div>
+
+          <!-- DEPLOY VIEW -->
+          <div class="panel-view" id="deployView">
+            <section class="commander-card" aria-labelledby="commanderHeading">
+              <div class="section-heading">
+                <span class="section-heading__icon"><svg class="icon"><use href="#i-shield"/></svg></span>
+                <div class="section-heading__text">
+                  <h3 id="commanderHeading">Commander in charge</h3>
+                  <p>Mandatory before any deployment point is plotted</p>
+                </div>
+                <span class="req-chip">Required</span>
+              </div>
+              <div class="field-grid field-grid--2">
+                <div class="field" data-field="commanderRank">
+                  <label for="commanderRank">Rank <span class="req">*</span></label>
+                  <select id="commanderRank" autocomplete="off">
+                    <option value="">Select rank</option>
+                    <optgroup label="Officer">
+                      <option>General</option><option>Lieutenant General</option><option>Major General</option>
+                      <option>Brigadier</option><option>Colonel</option><option>Lieutenant Colonel</option>
+                      <option>Major</option><option>Captain</option><option>Lieutenant</option>
+                    </optgroup>
+                    <optgroup label="JCO">
+                      <option>Subedar Major</option><option>Subedar</option><option>Naib Subedar</option>
+                    </optgroup>
+                  </select>
+                  <p class="field-error" id="err-commanderRank" aria-live="polite"></p>
+                </div>
+                <div class="field" data-field="commanderName">
+                  <label for="commanderName">Full name <span class="req">*</span></label>
+                  <input type="text" id="commanderName" placeholder="e.g. Arif Rahman" maxlength="80" autocomplete="off" spellcheck="false">
+                  <p class="field-error" id="err-commanderName" aria-live="polite"></p>
+                </div>
+              </div>
+            </section>
+
+            <div class="tool-tabs" role="tablist" aria-label="Plotting tools">
+              <button type="button" class="tool-tab is-active" role="tab" aria-selected="true" data-tool="point">
+                <svg class="icon"><use href="#i-pin"/></svg> Point
+              </button>
+              <button type="button" class="tool-tab" role="tab" aria-selected="false" data-tool="route">
+                <svg class="icon"><use href="#i-route"/></svg> Route
+              </button>
+              <button type="button" class="tool-tab" role="tab" aria-selected="false" data-tool="area">
+                <svg class="icon"><use href="#i-area"/></svg> Area / AO
+              </button>
+            </div>
+
+            <!-- POINT TOOL -->
+            <form class="tool-pane" id="pointForm" novalidate>
+              <section class="form-card">
+                <div class="section-heading section-heading--compact">
+                  <span class="section-heading__icon section-heading__icon--blue"><svg class="icon"><use href="#i-target"/></svg></span>
+                  <div class="section-heading__text">
+                    <h3>Equipment</h3>
+                    <p>Select all assets at this point</p>
+                  </div>
+                </div>
+                <div class="asset-toggle-grid">
+                  <button type="button" class="asset-toggle" id="toggleDrone" aria-pressed="false">
+                    <span class="asset-toggle__icon"><svg class="icon"><use href="#i-drone"/></svg></span>
+                    <span class="asset-toggle__text"><strong>Drone</strong><small>UAV &amp; air assets</small></span>
+                    <span class="asset-toggle__check"><svg class="icon"><use href="#i-check"/></svg></span>
+                  </button>
+                  <button type="button" class="asset-toggle" id="toggleEw" aria-pressed="false">
+                    <span class="asset-toggle__icon"><svg class="icon"><use href="#i-ew"/></svg></span>
+                    <span class="asset-toggle__text"><strong>EW Equipment</strong><small>Jammers &amp; SIGINT</small></span>
+                    <span class="asset-toggle__check"><svg class="icon"><use href="#i-check"/></svg></span>
+                  </button>
+                </div>
+
+                <div class="conditional" id="droneFields" hidden>
+                  <div class="conditional__head"><span class="conditional__tag conditional__tag--blue">Drone configuration</span></div>
+                  <div class="field" data-field="droneModel">
+                    <label for="droneModel">Drone / UAV model</label>
+                    <select id="droneModel">
+                      <option value="recon-quad">Recon Quadcopter</option>
+                      <option value="fixed-wing">Fixed-Wing Surveillance UAV</option>
+                      <option value="loitering">Loitering Munition</option>
+                      <option value="logistics">Logistics Hexacopter</option>
+                      <option value="custom">Other / custom model</option>
+                    </select>
+                    <p class="field-error" id="err-droneModel" aria-live="polite"></p>
+                  </div>
+                  <div class="field" id="droneCustomWrap" hidden>
+                    <label for="droneCustom">Custom model name</label>
+                    <input type="text" id="droneCustom" placeholder="e.g. VTOL Recon Mk II" maxlength="80" autocomplete="off">
+                  </div>
+
+                  <div class="subcard">
+                    <div class="switch-row">
+                      <div>
+                        <strong>Take-off / landing strip</strong>
+                        <small>Place a strip marker at this point</small>
+                      </div>
+                      <label class="switch" title="Toggle take-off / landing strip">
+                        <input type="checkbox" id="stripEnabled" checked>
+                        <span class="switch__slider"></span>
+                      </label>
+                    </div>
+                    <div class="field-grid field-grid--2" id="stripFields">
+                      <div class="field field--full">
+                        <label for="stripName">Strip name / ID <span class="opt">(optional)</span></label>
+                        <input type="text" id="stripName" placeholder="e.g. ALPHA PAD" maxlength="60" autocomplete="off">
+                      </div>
+                      <div class="field" data-field="stripLengthM">
+                        <label for="stripLengthM">Length (m)</label>
+                        <input type="number" id="stripLengthM" min="10" max="6000" step="10" value="450" inputmode="numeric">
+                        <p class="field-error" id="err-stripLengthM" aria-live="polite"></p>
+                      </div>
+                      <div class="field" data-field="stripHeadingDeg">
+                        <label for="stripHeadingDeg">Heading (°)</label>
+                        <input type="number" id="stripHeadingDeg" min="0" max="359" step="1" value="90" inputmode="numeric">
+                        <p class="field-error" id="err-stripHeadingDeg" aria-live="polite"></p>
+                      </div>
+                      <div class="field field--full">
+                        <label for="stripSurface">Surface</label>
+                        <select id="stripSurface">
+                          <option>Asphalt</option><option>Concrete</option><option>Gravel / unpaved</option>
+                          <option>Grass / improvised</option><option>Helipad / paved pad</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="conditional" id="ewFields" hidden>
+                  <div class="conditional__head"><span class="conditional__tag conditional__tag--coral">EW configuration</span></div>
+                  <div class="field" data-field="ewModel">
+                    <label for="ewModel">EW equipment / system</label>
+                    <select id="ewModel">
+                      <option value="comms-jammer">Tactical Comms Jammer (VHF/UHF)</option>
+                      <option value="drone-jammer">Drone Jammer (GNSS / Control Link)</option>
+                      <option value="sigint">SIGINT Receiver</option>
+                      <option value="ew-backpack">Portable EW Backpack</option>
+                      <option value="vehicle-ew">Vehicle-Mounted EW Suite</option>
+                      <option value="custom">Other / custom system</option>
+                    </select>
+                    <p class="field-error" id="err-ewModel" aria-live="polite"></p>
+                  </div>
+                  <div class="field" id="ewCustomWrap" hidden>
+                    <label for="ewCustom">Custom system name</label>
+                    <input type="text" id="ewCustom" placeholder="e.g. MANPACK SIGINT-7" maxlength="80" autocomplete="off">
+                  </div>
+                  <div class="subcard">
+                    <div class="switch-row">
+                      <div>
+                        <strong>Coverage radius ring</strong>
+                        <small>Draw a range ring around this EW asset</small>
+                      </div>
+                      <label class="switch" title="Toggle EW coverage ring">
+                        <input type="checkbox" id="coverageEnabled" checked>
+                        <span class="switch__slider"></span>
+                      </label>
+                    </div>
+                    <div class="field-grid field-grid--2" id="coverageFields">
+                      <div class="field field--full" data-field="coverageKm">
+                        <label for="coverageKm">Coverage radius (km)</label>
+                        <div class="input-with-unit">
+                          <input type="number" id="coverageKm" min="0.1" max="300" step="0.5" value="15" inputmode="decimal">
+                          <span>km</span>
+                        </div>
+                        <p class="field-error" id="err-coverageKm" aria-live="polite"></p>
+                      </div>
+                      <div class="preset-row field--full" aria-label="Coverage presets">
+                        <button type="button" class="preset-chip" data-coverage-preset="5">5 km</button>
+                        <button type="button" class="preset-chip" data-coverage-preset="10">10 km</button>
+                        <button type="button" class="preset-chip" data-coverage-preset="15">15 km</button>
+                        <button type="button" class="preset-chip" data-coverage-preset="25">25 km</button>
+                        <button type="button" class="preset-chip" data-coverage-preset="50">50 km</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <p class="field-error field-error--block" id="err-assets" role="alert"></p>
+              </section>
+
+              <section class="form-card">
+                <div class="section-heading section-heading--compact">
+                  <span class="section-heading__icon section-heading__icon--green"><svg class="icon"><use href="#i-troops"/></svg></span>
+                  <div class="section-heading__text">
+                    <h3>Troops</h3>
+                    <p>Personnel strength at this point</p>
+                  </div>
+                  <span class="mini-chip" id="troopTotal">0 total</span>
+                </div>
+                <div class="field-grid field-grid--3">
+                  <div class="field">
+                    <label for="troopOfficers">Officers</label>
+                    <input type="number" id="troopOfficers" min="0" max="9999" step="1" value="0" inputmode="numeric">
+                  </div>
+                  <div class="field">
+                    <label for="troopJcos">JCOs</label>
+                    <input type="number" id="troopJcos" min="0" max="9999" step="1" value="0" inputmode="numeric">
+                  </div>
+                  <div class="field">
+                    <label for="troopOrs">ORs</label>
+                    <input type="number" id="troopOrs" min="0" max="99999" step="1" value="0" inputmode="numeric">
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="troopCallsigns">Names / callsigns <span class="opt">(optional)</span></label>
+                  <input type="text" id="troopCallsigns" placeholder="e.g. TIGER-1, TIGER-2" maxlength="120" autocomplete="off">
+                </div>
+              </section>
+
+              <section class="form-card">
+                <div class="section-heading section-heading--compact">
+                  <span class="section-heading__icon section-heading__icon--amber"><svg class="icon"><use href="#i-vehicle"/></svg></span>
+                  <div class="section-heading__text">
+                    <h3>Vehicles</h3>
+                    <p>Quantity by platform type</p>
+                  </div>
+                  <span class="mini-chip" id="vehicleTotal">0 total</span>
+                </div>
+                <div class="field-grid field-grid--4">
+                  <div class="field">
+                    <label for="vehicleJeep">Jeep</label>
+                    <input type="number" id="vehicleJeep" min="0" max="9999" step="1" value="0" inputmode="numeric">
+                  </div>
+                  <div class="field">
+                    <label for="vehiclePickup">Pickup</label>
+                    <input type="number" id="vehiclePickup" min="0" max="9999" step="1" value="0" inputmode="numeric">
+                  </div>
+                  <div class="field">
+                    <label for="vehicleThreeTon">3 Ton</label>
+                    <input type="number" id="vehicleThreeTon" min="0" max="9999" step="1" value="0" inputmode="numeric">
+                  </div>
+                  <div class="field">
+                    <label for="vehicleLav">LAV</label>
+                    <input type="number" id="vehicleLav" min="0" max="9999" step="1" value="0" inputmode="numeric">
+                  </div>
+                </div>
+              </section>
+
+              <section class="form-card">
+                <div class="section-heading section-heading--compact">
+                  <span class="section-heading__icon section-heading__icon--teal"><svg class="icon"><use href="#i-comms"/></svg></span>
+                  <div class="section-heading__text">
+                    <h3>Means of communication</h3>
+                    <p>Allot devices to this deployment point</p>
+                  </div>
+                  <button type="button" class="text-btn" id="btnManageLibrary">Manage library</button>
+                </div>
+                <div class="comms-rows" id="commsRows"></div>
+                <p class="empty-hint" id="commsEmpty">No communication devices allotted yet.</p>
+                <button type="button" class="btn btn--dashed btn--sm" id="btnAddComms">
+                  <svg class="icon"><use href="#i-plus"/></svg> Add means of communication
+                </button>
+                <p class="field-error" id="err-comms" role="alert"></p>
+              </section>
+
+              <div class="edit-banner" id="editBanner" hidden>
+                <svg class="icon"><use href="#i-edit"/></svg>
+                <span id="editBannerText">Editing point</span>
+                <button type="button" class="text-btn" id="btnCancelEdit">Cancel edit</button>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn--primary btn--block" id="btnPlotPoint">
+                  <svg class="icon"><use href="#i-target"/></svg><span id="btnPlotPointLabel">Plot on map</span>
+                </button>
+                <button type="button" class="btn btn--secondary btn--block" id="btnPointGps">
+                  <svg class="icon"><use href="#i-locate"/></svg> Use my current location
+                </button>
+              </div>
+              <p class="form-hint"><span class="req">*</span> Commander required. Click the map to place the point, then drag the marker to fine-tune its position.</p>
+            </form>
+
+            <!-- ROUTE TOOL -->
+            <section class="tool-pane" id="routePane" hidden>
+              <div class="form-card">
+                <div class="section-heading section-heading--compact">
+                  <span class="section-heading__icon section-heading__icon--teal"><svg class="icon"><use href="#i-route"/></svg></span>
+                  <div class="section-heading__text">
+                    <h3>Route planning</h3>
+                    <p>Start → intermediate stops → destination</p>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="routeName">Route name <span class="opt">(optional)</span></label>
+                  <input type="text" id="routeName" placeholder="e.g. AXIS ALPHA" maxlength="80" autocomplete="off">
+                </div>
+                <div class="waypoint-box">
+                  <div class="waypoint-box__head">
+                    <span>Waypoints</span>
+                    <span class="mini-chip" id="routeWaypointCount">0 waypoints</span>
+                  </div>
+                  <ol class="waypoint-list" id="routeWaypointList"></ol>
+                  <p class="empty-hint" id="routeEmpty">No waypoints yet. Start plotting, then click the map to add a start point, intermediate stops, and a destination.</p>
+                </div>
+
+                <div class="route-result" id="routeResult" hidden></div>
+                <p class="field-error" id="err-route" role="alert"></p>
+
+                <div class="form-actions">
+                  <button type="button" class="btn btn--primary btn--block" id="btnStartRoute">
+                    <svg class="icon"><use href="#i-route"/></svg> Start plotting route
+                  </button>
+                  <div class="route-active-actions" id="routeActiveActions" hidden>
+                    <button type="button" class="btn btn--primary" id="btnFinishRoute">
+                      <svg class="icon"><use href="#i-check"/></svg> Calculate route
+                    </button>
+                    <button type="button" class="btn btn--secondary" id="btnUndoRoute">
+                      <svg class="icon"><use href="#i-undo"/></svg> Undo
+                    </button>
+                    <button type="button" class="btn btn--ghost" id="btnCancelRoute">Cancel</button>
+                  </div>
+                </div>
+                <p class="form-hint">Road routing is powered by the free OSRM service. If it is offline or rate-limited, the app falls back to a straight-line distance and ETA at 40 km/h. The current commander is attached if set.</p>
+              </div>
+            </section>
+
+            <!-- AREA TOOL -->
+            <section class="tool-pane" id="areaPane" hidden>
+              <div class="form-card">
+                <div class="section-heading section-heading--compact">
+                  <span class="section-heading__icon section-heading__icon--amber"><svg class="icon"><use href="#i-area"/></svg></span>
+                  <div class="section-heading__text">
+                    <h3>Area of operations</h3>
+                    <p>Define an AO with a polygon, circle or freehand shape</p>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="areaName">Area name <span class="opt">(optional)</span></label>
+                  <input type="text" id="areaName" placeholder="e.g. AO NORTH" maxlength="80" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label id="areaShapeLabel">Drawing method</label>
+                  <div class="shape-picker" role="group" aria-labelledby="areaShapeLabel">
+                    <button type="button" class="shape-btn is-active" data-shape="polygon" aria-pressed="true">
+                      <svg class="icon"><use href="#i-polygon"/></svg><span>Polygon</span>
+                    </button>
+                    <button type="button" class="shape-btn" data-shape="circle" aria-pressed="false">
+                      <svg class="icon"><use href="#i-circle"/></svg><span>Circle</span>
+                    </button>
+                    <button type="button" class="shape-btn" data-shape="freehand" aria-pressed="false">
+                      <svg class="icon"><use href="#i-freehand"/></svg><span>Freehand</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="guide-box" id="areaGuide">
+                  <svg class="icon"><use href="#i-polygon"/></svg>
+                  <p id="areaGuideText">Click the map to add at least three vertices, then choose <strong>Finish shape</strong>.</p>
+                </div>
+                <p class="field-error" id="err-area" role="alert"></p>
+                <div class="form-actions">
+                  <button type="button" class="btn btn--primary btn--block" id="btnStartArea">
+                    <svg class="icon"><use href="#i-edit"/></svg> Draw on map
+                  </button>
+                  <div class="route-active-actions" id="areaActiveActions" hidden>
+                    <button type="button" class="btn btn--primary" id="btnFinishArea">
+                      <svg class="icon"><use href="#i-check"/></svg> Finish shape
+                    </button>
+                    <button type="button" class="btn btn--secondary" id="btnUndoArea">
+                      <svg class="icon"><use href="#i-undo"/></svg> Undo
+                    </button>
+                    <button type="button" class="btn btn--ghost" id="btnCancelArea">Cancel</button>
+                  </div>
+                </div>
+                <p class="form-hint">Area and circle shapes are stored with the plan and can be edited from the <strong>Plotted</strong> tab.</p>
+              </div>
+            </section>
+          </div>
+
+          <!-- PLOTTED VIEW -->
+          <div class="panel-view" id="plottedView" hidden>
+            <div class="stat-grid">
+              <div class="stat-card"><span class="stat-card__label">Points</span><strong id="statPoints">0</strong><small>deployment nodes</small></div>
+              <div class="stat-card"><span class="stat-card__label">Routes</span><strong id="statRoutes">0</strong><small>planned axes</small></div>
+              <div class="stat-card"><span class="stat-card__label">Areas</span><strong id="statAreas">0</strong><small>AO shapes</small></div>
+              <div class="stat-card"><span class="stat-card__label">Troops</span><strong id="statTroops">0</strong><small>all ranks</small></div>
+            </div>
+            <div class="plotted-lists" id="plottedLists"></div>
+            <div class="empty-state" id="plottedEmpty">
+              <div class="empty-state__icon"><svg class="icon"><use href="#i-layers"/></svg></div>
+              <strong>Nothing plotted yet</strong>
+              <p>Deployment points, routes and areas will appear here once added to the map.</p>
+              <button type="button" class="btn btn--secondary btn--sm" id="btnGoDeploy">Open deploy tools</button>
+            </div>
+            <div class="panel-footer-actions">
+              <button type="button" class="btn btn--danger-ghost btn--sm" id="btnClearAll">
+                <svg class="icon"><use href="#i-trash"/></svg> Clear workspace
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ================================= MAP ================================= -->
+      <section class="map-shell" id="mapShell" aria-label="Mission map">
+        <div id="map" class="map" role="application" aria-label="Interactive mission planning map"></div>
+
+        <div class="map-coords" id="mapCoords" title="Cursor position in the active coordinate format">
+          <span class="map-coords__label" id="coordLabel">Cursor · Lat / Lon</span>
+          <strong class="map-coords__value" id="coordValue">Move cursor over the map</strong>
+        </div>
+
+        <div class="layer-control" id="layerControl">
+          <button type="button" class="layer-toggle" id="layerToggle" aria-expanded="false" aria-haspopup="true">
+            <span class="layer-toggle__icon"><svg class="icon"><use href="#i-layers"/></svg></span>
+            <span class="layer-toggle__text"><small>Map layer</small><strong id="layerCurrent">Street / Road</strong></span>
+            <svg class="icon layer-toggle__chevron"><use href="#i-chevron-down"/></svg>
+          </button>
+          <div class="layer-menu" id="layerMenu" hidden>
+            <button type="button" class="layer-option is-active" data-layer="street">
+              <span class="layer-thumb layer-thumb--street" aria-hidden="true"></span>
+              <span><strong>Street / Road</strong><small>OpenStreetMap</small></span>
+              <span class="layer-option__check"><svg class="icon"><use href="#i-check"/></svg></span>
+            </button>
+            <button type="button" class="layer-option" data-layer="satellite">
+              <span class="layer-thumb layer-thumb--satellite" aria-hidden="true"></span>
+              <span><strong>Satellite / Imagery</strong><small>Esri World Imagery</small></span>
+              <span class="layer-option__check"><svg class="icon"><use href="#i-check"/></svg></span>
+            </button>
+            <button type="button" class="layer-option" data-layer="terrain">
+              <span class="layer-thumb layer-thumb--terrain" aria-hidden="true"></span>
+              <span><strong>Terrain</strong><small>OpenTopoMap</small></span>
+              <span class="layer-option__check"><svg class="icon"><use href="#i-check"/></svg></span>
+            </button>
+            <label class="hybrid-toggle" id="hybridToggleWrap" hidden>
+              <span><strong>Hybrid labels</strong><small>Boundaries &amp; place names</small></span>
+              <span class="switch switch--sm">
+                <input type="checkbox" id="hybridToggle">
+                <span class="switch__slider"></span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div class="map-tools" role="group" aria-label="Map controls">
+          <button type="button" class="map-tool" id="btnLocate" aria-label="Show my current location" title="Show my location">
+            <svg class="icon"><use href="#i-locate"/></svg>
+          </button>
+          <button type="button" class="map-tool" id="btnFit" aria-label="Fit all plotted elements" title="Fit all elements">
+            <svg class="icon"><use href="#i-fit"/></svg>
+          </button>
+        </div>
+
+        <div class="map-banner" id="mapBanner" hidden>
+          <span class="map-banner__dot" aria-hidden="true"></span>
+          <span class="map-banner__text" id="mapBannerText"></span>
+          <div class="map-banner__actions" id="mapBannerActions"></div>
+        </div>
+
+        <div class="tile-warning" id="tileWarning" hidden role="status">
+          <svg class="icon"><use href="#i-alert"/></svg>
+          <span>Map tiles are temporarily unavailable. Plotting and exports still work — check your connection.</span>
+          <button type="button" class="text-btn" id="btnRetryTiles">Retry</button>
+        </div>
+
+        <div class="map-empty" id="mapEmpty">
+          <div class="map-empty__icon"><svg class="icon"><use href="#i-target"/></svg></div>
+          <strong>Map is clear</strong>
+          <p>Set a commander in the panel, configure a point, then click <em>Plot on map</em>.</p>
+          <div class="map-empty__steps">
+            <span><b>1</b> Commander</span><span><b>2</b> Assets</span><span><b>3</b> Click map</span>
+          </div>
+        </div>
+
+        <div class="map-legend" aria-label="Map legend">
+          <span><i class="legend-dot legend-dot--blue"></i>Point</span>
+          <span><i class="legend-dot legend-dot--teal"></i>Route</span>
+          <span><i class="legend-dot legend-dot--amber"></i>Area / AO</span>
+          <span><i class="legend-dot legend-dot--coral"></i>EW coverage</span>
+        </div>
+
+        <div class="map-hover" id="mapHover" role="tooltip" hidden></div>
+      </section>
+    </main>
+    <footer class="app-footer">Created by <a href="https://github.com/VortexProtocol1633" target="_blank" rel="noopener">Capt Masrur</a></footer>
+  </div>
+
+  <!-- Modal host -->
+  <div class="modal-root" id="modalRoot" hidden></div>
+
+  <!-- Toast host -->
+  <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- Print-only briefing report -->
+  <section id="printReport" class="print-report" aria-hidden="true"></section>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
